@@ -1,0 +1,61 @@
+model:
+  unet_config:
+    target: src.modules.unet.UNet
+    params:
+      sample_size: 96
+      in_channels: 3
+      out_channels: 3
+      flip_sin_to_cos: True
+      freq_shift: 0
+      down_block_types:
+      - 'DownBlock2D'
+      - 'MCADownBlock2D'
+      - 'MCADownBlock2D'
+      - 'DownBlock2D'
+      up_block_types:
+      - 'UpBlock2D'
+      - 'StyleRSIUpBlock2D'
+      - 'StyleRSIUpBlock2D'
+      - 'UpBlock2D'
+      block_out_channels:
+      - 64
+      - 128
+      - 256
+      - 512 
+      layers_per_block: 2
+      downsample_padding: 1
+      mid_block_scale_factor: 1
+      act_fn: 'silu'
+      norm_num_groups: 32
+      norm_eps: 1e-05
+      cross_attention_dim: ${model.fste_config.params.latent_channels}  # the same as in the fste_config
+      attention_head_dim: 1
+      channel_attn: true
+      content_encoder_downsample_size: 3
+      content_start_channel: 64
+      reduction: 32
+
+  fste_config:
+    target: src.modules.font_style_transfer.StyleTransferEncoderV1
+    params:
+      latent_num: 256
+      latent_channels: 128
+      num_heads: 24
+      dim_head: 32
+      context_base_channels: ${model.unet_config.params.content_start_channel}
+      channel_mult: [1,2,4,8,16]  # the same as in the feature encoder
+      context_grid_num: [48, 24, 12, 6, 3]
+      use_Gaussian_Distribution: true
+      depth: 2
+  
+  content_encoder_config:
+    target: src.modules.content_encoder.ContentEncoder
+    params:
+      G_ch: ${model.unet_config.params.content_start_channel}
+      resolution: ${model.unet_config.params.sample_size}
+
+  style_encoder_config:
+    target: src.modules.style_encoder.StyleEncoder
+    params:
+      G_ch: 64
+      resolution: ${model.unet_config.params.sample_size}
